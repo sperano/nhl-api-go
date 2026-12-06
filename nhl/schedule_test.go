@@ -2,6 +2,7 @@ package nhl
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -605,4 +606,67 @@ func TestDailyScoresSerialization(t *testing.T) {
 	if unmarshaled.CurrentDate != scores.CurrentDate {
 		t.Errorf("expected CurrentDate = %s, got %s", scores.CurrentDate, unmarshaled.CurrentDate)
 	}
+}
+
+func TestScheduleGameScheduleStateRoundTrip(t *testing.T) {
+	jsonData := `{
+		"id": 2024020001,
+		"gameType": 2,
+		"startTimeUTC": "23:00:00Z",
+		"awayTeam": {"id": 7, "abbrev": "BUF", "logo": ""},
+		"homeTeam": {"id": 10, "abbrev": "TOR", "logo": ""},
+		"gameState": "FUT",
+		"gameScheduleState": "PPD"
+	}`
+
+	var game ScheduleGame
+	if err := json.Unmarshal([]byte(jsonData), &game); err != nil {
+		t.Fatalf("failed to unmarshal ScheduleGame: %v", err)
+	}
+	if game.GameScheduleState != GameScheduleStatePostponed {
+		t.Errorf("expected GameScheduleState = %q, got %q", GameScheduleStatePostponed, game.GameScheduleState)
+	}
+
+	fields := marshalToMap(t, game)
+	if got := fields["gameScheduleState"]; got != "PPD" {
+		t.Errorf("expected marshaled gameScheduleState = \"PPD\", got %#v", got)
+	}
+}
+
+func TestScheduleGameScheduleStateOmittedWhenEmpty(t *testing.T) {
+	game := newScheduleGameBuilder("BUF", "TOR").build()
+
+	fields := marshalToMap(t, game)
+	if got, ok := fields["gameScheduleState"]; ok {
+		t.Errorf("expected no gameScheduleState key, got %#v", got)
+	}
+}
+
+func TestScheduleGameScheduleStateUnknownValueFails(t *testing.T) {
+	jsonData := `{"id": 2024020001, "gameScheduleState": "NOPE"}`
+
+	var game ScheduleGame
+	err := json.Unmarshal([]byte(jsonData), &game)
+	var unknown *UnknownEnumValueError
+	if !errors.As(err, &unknown) {
+		t.Fatalf("expected *UnknownEnumValueError, got %v", err)
+	}
+	if unknown.Value != "NOPE" {
+		t.Errorf("expected unknown Value = \"NOPE\", got %q", unknown.Value)
+	}
+}
+
+// marshalToMap marshals v and decodes it back into a generic map, so tests
+// can check which JSON keys are present.
+func marshalToMap(t *testing.T, v any) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("failed to marshal: %v", err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("failed to unmarshal marshaled JSON: %v", err)
+	}
+	return fields
 }
