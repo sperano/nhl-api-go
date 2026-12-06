@@ -11,6 +11,9 @@ type ScheduleGame struct {
 	AwayTeam     ScheduleTeam `json:"awayTeam"`
 	HomeTeam     ScheduleTeam `json:"homeTeam"`
 	GameState    GameState    `json:"gameState"`
+	// GameScheduleState is the schedule state (OK, PPD, SUSP, CNCL, ...);
+	// empty when the response omits it.
+	GameScheduleState GameScheduleState `json:"gameScheduleState,omitempty"`
 }
 
 // String implements fmt.Stringer for ScheduleGame.
